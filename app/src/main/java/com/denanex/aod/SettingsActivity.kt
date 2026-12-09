@@ -39,6 +39,7 @@ import java.util.Locale
 /** صفحهٔ تنظیمات (همهٔ اجزا با کد ساخته می‌شوند؛ بدون فایل طرح‌بندی). */
 class SettingsActivity : Activity() {
 
+    private val adhanOnly get() = intent.getBooleanExtra(EXTRA_ADHAN_ONLY, false)
     private lateinit var prefs: Prefs
     private lateinit var preview: ClockView
     private lateinit var sunInfo: TextView
@@ -82,6 +83,16 @@ class SettingsActivity : Activity() {
             addView(root)
         }
 
+        if (adhanOnly) {
+            section(root, "تنظیمات اذان")
+            root.addView(bigButton("بازگشت به ساعت") { finish() })
+            addLocationSettings(root)
+            addAdhanSettings(root)
+            setContentView(scroll)
+            refresh()
+            return
+        }
+
         root.addView(TextView(this).apply {
             text = "ساعت همیشه‌روشن"
             textSize = 24f
@@ -113,17 +124,7 @@ class SettingsActivity : Activity() {
         root.addView(bigButton("🌇  پیش‌نمایش غروب (حدود ۱ دقیقه)") {
             startActivity(Intent(this, AodActivity::class.java).putExtra(AodActivity.EXTRA_DEMO_SUNSET, true))
         })
-        // ---------------- مکان ----------------
-        section(root, "📍 استان و شهر (افق شرعی، آب‌وهوا و قبله)")
-        root.addView(locationRows())
-        root.addView(bigButton("📍  تعیین شهر با GPS") { useMyLocation() })
-        gpsSwitch = switch("GPS خودکار: هر ۱۰ دقیقه یک بار شهر به‌روز شود (بعد GPS خاموش می‌شود)", prefs.gpsAuto) {
-            prefs.gpsAuto = it
-            if (it) { prefs.gpsLastTry = 0L; LocationAuto.maybeUpdate(this) { showCity(prefs.location()); refresh() } }
-        }
-        root.addView(gpsSwitch)
-        sunInfo = hint("")
-        root.addView(sunInfo)
+        addLocationSettings(root)
 
         // ---------------- ظاهر ----------------
         section(root, "رنگ")
@@ -154,21 +155,7 @@ class SettingsActivity : Activity() {
             Triple("شمسی", prefs.showDate) { v: Boolean -> prefs.showDate = v; refresh() },
             Triple("قمری", prefs.showHijri) { v: Boolean -> prefs.showHijri = v; refresh() },
             Triple("میلادی", prefs.showGregorian) { v: Boolean -> prefs.showGregorian = v; refresh() }))
-        // ---------------- اذان ----------------
-        section(root, "🕌 پخش اذان")
-        root.addView(spinner("اذان", arrayOf("خاموش", "شیعه — ۳ وقت (صبح، ظهر، مغرب)",
-            "اهل سنت — ۵ وقت (صبح، ظهر، عصر، مغرب، عشا)"), prefs.adhanMode, green = true) {
-            prefs.adhanMode = it; askNotifications(); Adhan.schedule(this); refresh()
-        })
-        root.addView(switch("اهل سنت: عصر به مذهب حنفی (سایه دو برابر)", prefs.asrHanafi) {
-            prefs.asrHanafi = it; Adhan.schedule(this); refresh()
-        })
-        root.addView(bigButton("🎵  انتخاب فایل اذان از گوشی") { pickAudio(REQ_ADHAN_FILE) })
-        root.addView(bigButton("↩  اذان همراه برنامه") { prefs.adhanUri = ""; prefs.adhanUriName = ""; refresh() })
-        root.addView(switch("لرزش گوشی هنگام اذان", prefs.adhanVibrate) { prefs.adhanVibrate = it })
-        root.addView(rowButtons("▶  آزمایش اذان" to {
-            SoundService.start(this, SoundService.KIND_ADHAN, "آزمایش اذان")
-        }, "■  قطع" to { SoundService.stop(this) }))
+        addAdhanSettings(root)
 
         // ---------------- زنگ پیش از طلوع ----------------
         section(root, "🐓 زنگ پیش از طلوع آفتاب")
@@ -312,8 +299,42 @@ class SettingsActivity : Activity() {
         if (savedInstanceState == null) Updater.check(this)
     }
 
+    private fun addLocationSettings(root: LinearLayout) {
+        section(root, "📍 استان و شهر (افق شرعی، آب‌وهوا و قبله)")
+        root.addView(locationRows())
+        root.addView(bigButton("📍  تعیین شهر با GPS") { useMyLocation() })
+        gpsSwitch = switch("GPS خودکار: هر ۱۰ دقیقه یک بار شهر به‌روز شود (بعد GPS خاموش می‌شود)", prefs.gpsAuto) {
+            prefs.gpsAuto = it
+            if (it) { prefs.gpsLastTry = 0L; LocationAuto.maybeUpdate(this) { showCity(prefs.location()); refresh() } }
+        }
+        root.addView(gpsSwitch)
+        sunInfo = hint("")
+        root.addView(sunInfo)
+    }
+
+    private fun addAdhanSettings(root: LinearLayout) {
+        section(root, "🕌 پخش اذان")
+        root.addView(spinner("اذان", arrayOf("خاموش", "شیعه — ۳ وقت (صبح، ظهر، مغرب)",
+            "اهل سنت — ۵ وقت (صبح، ظهر، عصر، مغرب، عشا)"), prefs.adhanMode, green = true) {
+            prefs.adhanMode = it; askNotifications(); Adhan.schedule(this); refresh()
+        })
+        root.addView(switch("اهل سنت: عصر به مذهب حنفی (سایه دو برابر)", prefs.asrHanafi) {
+            prefs.asrHanafi = it; Adhan.schedule(this); refresh()
+        })
+        root.addView(bigButton("🎵  انتخاب فایل اذان از گوشی") { pickAudio(REQ_ADHAN_FILE) })
+        root.addView(bigButton("↩  اذان همراه برنامه") { prefs.adhanUri = ""; prefs.adhanUriName = ""; refresh() })
+        root.addView(switch("لرزش گوشی هنگام اذان", prefs.adhanVibrate) { prefs.adhanVibrate = it })
+        root.addView(rowButtons("▶  آزمایش اذان" to {
+            SoundService.start(this, SoundService.KIND_ADHAN, "آزمایش اذان")
+        }, "■  قطع" to { SoundService.stop(this) }))
+    }
+
     override fun onResume() {
         super.onResume()
+        if (adhanOnly) {
+            refresh()
+            return
+        }
         preview.reload()
         preview.start()
         refresh()
@@ -323,7 +344,7 @@ class SettingsActivity : Activity() {
 
     override fun onPause() {
         idleHandler.removeCallbacks(idleRun)
-        preview.stop()
+        if (!adhanOnly) preview.stop()
         super.onPause()
     }
 
@@ -335,7 +356,7 @@ class SettingsActivity : Activity() {
     /** شمارش ۲ دقیقهٔ بی‌لمسی را از نو شروع می‌کند. */
     private fun resetIdle() {
         idleHandler.removeCallbacks(idleRun)
-        if (prefs.autoClock) idleHandler.postDelayed(idleRun, IDLE_MS)
+        if (!adhanOnly && prefs.autoClock) idleHandler.postDelayed(idleRun, IDLE_MS)
     }
 
     private fun hmOf(ms: Long): String {
@@ -344,6 +365,11 @@ class SettingsActivity : Activity() {
     }
 
     private fun refresh() {
+        if (adhanOnly) {
+            val city = prefs.location()
+            sunInfo.text = "اذان به افق ${city.name} (${city.province})"
+            return
+        }
         preview.reload()
         for (p in stylePreviews) p.reload()
         updateStyleSelection()
@@ -515,6 +541,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun selectCity(c: City) {
+        cancelLocationRequest()
         // انتخاب دستی شهر، GPS خودکار را خاموش می‌کند
         if (prefs.gpsAuto) { prefs.gpsAuto = false; gpsSwitch.isChecked = false }
         prefs.setCity(c)
@@ -583,9 +610,33 @@ class SettingsActivity : Activity() {
 
     // ---------------- GPS ----------------
 
-    private fun useMyLocation() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOC)
+    private var pendingLocation: LocationListener? = null
+    private val locationTimeout = Runnable {
+        cancelLocationRequest()
+        Toast.makeText(this, "موقعیت پیدا نشد؛ دوباره تلاش کنید یا شهر را انتخاب کنید", Toast.LENGTH_LONG).show()
+    }
+
+    private fun cancelLocationRequest() {
+        idleHandler.removeCallbacks(locationTimeout)
+        val listener = pendingLocation ?: return
+        pendingLocation = null
+        try {
+            (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(listener)
+        } catch (_: SecurityException) {
+            // مجوز موقعیت ممکن است هم‌زمان لغو شده باشد.
+        }
+    }
+
+    override fun onDestroy() {
+        cancelLocationRequest()
+        super.onDestroy()
+    }
+
+    private fun useMyLocation(requestPermission: Boolean = true) {
+        cancelLocationRequest()
+        if (requestPermission &&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOC)
             return
         }
         val lm = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -599,23 +650,34 @@ class SettingsActivity : Activity() {
             saveLocation(best)
             return
         }
+        val provider = when {
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (provider == null) {
+            Toast.makeText(this, "موقعیت در دسترس نیست؛ موقعیت‌یاب گوشی یا مجوز موقعیت دقیق را فعال کنید", Toast.LENGTH_LONG).show()
+            return
+        }
         Toast.makeText(this, "در حال یافتن موقعیت…", Toast.LENGTH_SHORT).show()
-        val provider = if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) LocationManager.NETWORK_PROVIDER
-        else LocationManager.GPS_PROVIDER
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (pendingLocation !== this) return
+                cancelLocationRequest()
+                saveLocation(location)
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
         try {
-            lm.requestLocationUpdates(provider, 0L, 0f, object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    lm.removeUpdates(this)
-                    saveLocation(location)
-                }
-                @Deprecated("Deprecated in Java")
-                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-                override fun onProviderEnabled(provider: String) {}
-                override fun onProviderDisabled(provider: String) {}
-            }, mainLooper)
+            lm.requestLocationUpdates(provider, 0L, 0f, listener, mainLooper)
+            pendingLocation = listener
+            idleHandler.postDelayed(locationTimeout, 60_000L)
         } catch (_: Exception) {
-            if (best != null) saveLocation(best)
-            else Toast.makeText(this, "موقعیت در دسترس نیست؛ موقعیت‌یاب گوشی را روشن کنید", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "موقعیت در دسترس نیست؛ استان و شهر را از فهرست انتخاب کنید", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -639,7 +701,9 @@ class SettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_LOC) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) useMyLocation()
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            useMyLocation(requestPermission = false)
+        }
         else Toast.makeText(this, "بدون اجازهٔ موقعیت، استان و شهر را از فهرست انتخاب کنید", Toast.LENGTH_LONG).show()
     }
 
@@ -895,6 +959,7 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_ADHAN_ONLY = "adhan_only"
         private const val REQ_LOC = 7
         private const val REQ_NOTIF = 8
         private const val REQ_ROOSTER_FILE = 21

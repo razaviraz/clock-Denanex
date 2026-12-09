@@ -32,7 +32,8 @@ object LocationAuto {
         val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager? ?: return
         val provider = when {
             lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
             else -> return
         }
         busy = true
@@ -64,6 +65,7 @@ object LocationAuto {
 
     private fun apply(app: Context, l: Location, changed: (() -> Unit)?) {
         val p = Prefs(app)
+        if (!p.gpsAuto) return
         val c = Cities.nearest(app, l.latitude, l.longitude)
         val cur = p.location()
         if (c.name == cur.name && c.province == cur.province) return

@@ -3,6 +3,7 @@
 
     <!-- فقط برای گزینهٔ «موقعیت من» (محاسبهٔ طلوع برای همان نقطه). بدون آن هم با فهرست شهرها کار می‌کند. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- بیپ دقیق پیش از اذان صبح (حتی وقتی اپ باز نیست) -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -26,25 +27,24 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- صفحهٔ تنظیمات (همان که با زدن آیکون باز می‌شود) -->
+        <!-- تنظیمات از منوی ساعت باز می‌شود -->
         <activity
             android:name=".SettingsActivity"
-            android:exported="true">
+            android:exported="false" />
+
+        <!-- با زدن آیکون، ساعت تمام‌صفحه باز می‌شود -->
+        <activity
+            android:name=".AodActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- نمایش تمام‌صفحهٔ ساعت (روی صفحهٔ قفل هم می‌آید) -->
-        <activity
-            android:name=".AodActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <!-- پنجرهٔ بازشوی اذان (قطع / ادامه) -->
         <activity

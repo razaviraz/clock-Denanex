@@ -16,7 +16,7 @@ import android.view.WindowManager
 
 /**
  * نمایش تمام‌صفحهٔ ساعت (روی صفحهٔ قفل هم). صفحه روشن می‌ماند با نور کم.
- * نگه داشتن: تنظیمات — دو ضربه: خروج — ضربه روی آیکون آب‌وهوا: نام شهر و وضعیت هوا —
+ * چرخ‌دنده یا نگه داشتن: تنظیمات — دو ضربه: خروج — ضربه روی آیکون آب‌وهوا: نام شهر و وضعیت هوا —
  * ضربه روی نوار پایین: راهنمای نماز شب / آیات / والدین. با آلبوم عکس، موزیک پس‌زمینهٔ انتخابی پخش می‌شود.
  */
 class AodActivity : Activity() {
@@ -47,12 +47,13 @@ class AodActivity : Activity() {
         val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                // لمس صفحه شکل ساعت را عوض نمی‌کند (شکل فقط از تنظیمات)
                 when (val hit = view.hitTest(e.x, e.y)) {
                     null -> {}
                     "weather" -> Weather.showDialog(this@AodActivity)   // وضعیت الان و پیش‌بینی ۷ روزه
                     "prayer" -> startActivity(Intent(this@AodActivity, PrayerActivity::class.java))   // قبله‌نما و سه سلام
-                    "menu" -> {   // دکمهٔ سه خط: تنظیمات
+                    "adhan" -> startActivity(Intent(this@AodActivity, SettingsActivity::class.java)
+                        .putExtra(SettingsActivity.EXTRA_ADHAN_ONLY, true))
+                    "menu" -> {
                         startActivity(Intent(this@AodActivity, SettingsActivity::class.java))
                         finish()
                     }
@@ -70,7 +71,20 @@ class AodActivity : Activity() {
                 finish()
             }
         })
-        view.setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }
+        var cyclingStyle = false
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                cyclingStyle = view.hitTest(event.x, event.y) == "style"
+            }
+            if (cyclingStyle) {
+                if (event.actionMasked == MotionEvent.ACTION_UP && view.hitTest(event.x, event.y) == "style") {
+                    view.cycleStyle()
+                }
+                true
+            } else {
+                gd.onTouchEvent(event)
+            }
+        }
 
         demo(intent)
         // با هر بار باز شدن ساعت هم نسخهٔ تازه بررسی شود (اگر بود، با انتخاب کاربر دانلود و نصب)

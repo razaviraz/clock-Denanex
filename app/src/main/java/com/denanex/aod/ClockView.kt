@@ -116,18 +116,21 @@ class ClockView(ctx: Context, private val previewStyle: Int = -1) : View(ctx) {
     val compassRect = RectF()
     /** آیکون کعبه هم‌ردیف باتری: با ضربه، صفحهٔ قبله‌نما باز می‌شود. */
     val kaabaRect = RectF()
-    /** دکمهٔ منو (سه خط) وسط پایین صفحه: با ضربه، تنظیمات باز می‌شود. */
-    val menuRect = RectF()
+    private val menuRect = RectF()
+    private val styleRect = RectF()
+    private val adhanRect = RectF()
     /** دکمه‌های نوار پایین (راهنماها): جای هر کدام و نوع راهنما. */
     val guideRects = ArrayList<Pair<RectF, String>>()
 
     /** آنچه زیر نقطهٔ ([x]، [y]) است: «weather» یا نوع راهنما (night/ayat/parents)، یا null. */
     fun hitTest(x: Float, y: Float): String? {
+        if (styleRect.contains(x, y)) return "style"
+        if (menuRect.contains(x, y)) return "menu"
+        if (adhanRect.contains(x, y)) return "adhan"
         if (prefs.weather && weatherNow != null && weatherRect.contains(x, y)) return "weather"
         if (prefs.style >= 3 && compassRect.contains(x, y)) return "prayer"
         if (prefs.kaabaIcon && kaabaRect.contains(x, y)) return "prayer"
         for ((r, kind) in guideRects) if (r.contains(x, y)) return kind
-        if (menuRect.contains(x, y)) return "menu"
         return null
     }
 
@@ -160,6 +163,16 @@ class ClockView(ctx: Context, private val previewStyle: Int = -1) : View(ctx) {
         weatherMinute = -1
         if (prefs.album) album?.reload()
         if (running) updateCompass()
+        invalidate()
+    }
+
+    fun cycleStyle() {
+        prefs.style = (prefs.style + 1) % Prefs.STYLE_COUNT
+        updateCompass()
+        if (running) {
+            handler.removeCallbacks(tick)
+            handler.post(tick)
+        }
         invalidate()
     }
 
@@ -956,14 +969,44 @@ class ClockView(ctx: Context, private val previewStyle: Int = -1) : View(ctx) {
             }
             smallPaint.isUnderlineText = false
         }
-        // دکمهٔ منو (سه خط) وسط پایین: باز کردن تنظیمات
-        val my = horizonY + gap * (if (items.isEmpty()) 0.45f else 0.70f)
-        val mw = base * 0.75f
+        val controlsY = horizonY + gap * (if (items.isEmpty()) 0.45f else 0.70f)
+        val spacing = max(base * 3f, 48f * resources.displayMetrics.density)
+        val radius = base * 0.68f
+        val styleX = cx - spacing
+        val adhanX = cx + spacing
+        val halfWidth = spacing / 2f
+        val controlsTop = max(controlsY - spacing / 2f, horizonY + gap * if (items.isEmpty()) 0f else 0.52f)
+        val controlsBottom = min(h, controlsY + spacing / 2f)
+        styleRect.set(styleX - halfWidth, controlsTop, styleX + halfWidth, controlsBottom)
+        menuRect.set(cx - halfWidth, controlsTop, cx + halfWidth, controlsBottom)
+        adhanRect.set(adhanX - halfWidth, controlsTop, adhanX + halfWidth, controlsBottom)
+
         strokePaint.color = Color.WHITE
-        strokePaint.alpha = 170
-        strokePaint.strokeWidth = max(2f, base * 0.14f)
-        for (k in -1..1) c.drawLine(cx - mw, my + k * base * 0.36f, cx + mw, my + k * base * 0.36f, strokePaint)
-        menuRect.set(cx - base * 2.2f, my - base * 1.4f, cx + base * 2.2f, my + base * 1.4f)
+        strokePaint.alpha = 185
+        strokePaint.strokeWidth = max(2f, base * 0.13f)
+        c.drawCircle(styleX, controlsY, radius, strokePaint)
+        c.drawLine(styleX, controlsY, styleX, controlsY - radius * 0.48f, strokePaint)
+        c.drawLine(styleX, controlsY, styleX + radius * 0.37f, controlsY + radius * 0.18f, strokePaint)
+
+        c.drawCircle(cx, controlsY, radius * 0.25f, strokePaint)
+        c.drawCircle(cx, controlsY, radius * 0.67f, strokePaint)
+        c.save()
+        repeat(8) {
+            c.drawLine(cx, controlsY - radius * 0.63f, cx, controlsY - radius, strokePaint)
+            c.rotate(45f, cx, controlsY)
+        }
+        c.restore()
+
+        // گنبد و منارهٔ مسجد
+        val domeX = adhanX - radius * 0.25f
+        c.drawArc(domeX - radius * 0.60f, controlsY - radius * 0.62f,
+            domeX + radius * 0.60f, controlsY + radius * 0.48f, 180f, 180f, false, strokePaint)
+        val roofY = controlsY - radius * 0.07f
+        val floorY = controlsY + radius * 0.63f
+        c.drawLine(domeX - radius * 0.60f, roofY, domeX - radius * 0.60f, floorY, strokePaint)
+        c.drawLine(domeX + radius * 0.60f, roofY, domeX + radius * 0.60f, floorY, strokePaint)
+        c.drawLine(domeX - radius * 0.60f, floorY, adhanX + radius * 0.85f, floorY, strokePaint)
+        c.drawLine(adhanX + radius * 0.85f, floorY, adhanX + radius * 0.85f, controlsY - radius, strokePaint)
         if (versionText.isEmpty()) return
         smallPaint.typeface = tfLight
         smallPaint.textSize = base * 0.62f
