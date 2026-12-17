@@ -1,6 +1,9 @@
 package com.denanex.aod
 
 import android.app.Activity
+import android.app.KeyguardManager
+import android.media.projection.MediaProjectionManager
+import android.widget.Toast
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -66,6 +69,10 @@ class AodActivity : Activity() {
                 return true
             }
             override fun onLongPress(e: MotionEvent) {
+                if (view.hitTest(e.x, e.y) == "menu") {
+                    toggleDemoRecording()
+                    return
+                }
                 startActivity(Intent(this@AodActivity, SettingsActivity::class.java))
                 finish()
             }
@@ -75,6 +82,40 @@ class AodActivity : Activity() {
         demo(intent)
         // با هر بار باز شدن ساعت هم نسخهٔ تازه بررسی شود (اگر بود، با انتخاب کاربر دانلود و نصب)
         if (savedInstanceState == null) Updater.check(this)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun toggleDemoRecording() {
+        val service = Intent(this, DemoRecordingService::class.java)
+        if (DemoRecordingService.active) {
+            stopService(service)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "ضبط دمو به اندروید ۱۰ یا بالاتر نیاز دارد", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (getSystemService(KeyguardManager::class.java).isDeviceLocked) {
+            Toast.makeText(this, "برای ضبط دمو ابتدا قفل گوشی را باز کنید", Toast.LENGTH_LONG).show()
+            return
+        }
+        val projection = getSystemService(MediaProjectionManager::class.java)
+        startActivityForResult(projection.createScreenCaptureIntent(), RECORD_DEMO)
+    }
+
+    @Deprecated("Uses the platform activity result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != RECORD_DEMO || resultCode != RESULT_OK || data == null) return
+
+        val service = Intent(this, DemoRecordingService::class.java)
+            .putExtra(DemoRecordingService.EXTRA_CONSENT, data)
+        try {
+            startForegroundService(service)
+        } catch (_: IllegalStateException) {
+            Toast.makeText(this, "ضبط دمو شروع نشد", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun demo(i: Intent?) {
@@ -148,6 +189,7 @@ class AodActivity : Activity() {
     }
 
     companion object {
+        private const val RECORD_DEMO = 206
         const val EXTRA_DEMO = "demo"
         const val EXTRA_DEMO_SUNSET = "demo_sunset"
     }
